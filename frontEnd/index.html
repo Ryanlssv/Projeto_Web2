@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>Login - Sistema</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="sistema.css">
+      
+<body>
+    <div class="top-header">
+         <img src="../img/SGM.png" width="15%">
+        </div>
+    </head>
+    <div class="login-container">
+        <h2>Entrar no SGM</h2>
+        <button id="btnGoogle" class="btn-google">Entrar com Google</button>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+    <script>
+        
+        const supabaseUrl = "https://pyphcpnsyxuwzwrkxazy.supabase.co";
+        const supabaseAnonKey = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB5cGhjcG5zeXh1d3p3cmt4YXp5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjI3NjY0MzQsImV4cCI6MjA3ODM0MjQzNH0.vj6bUb_gjWkvOp1SKFn9ZWSEfPebftJepd19cwjgaWk";
+
+        const supabaseClient = supabase.createClient(supabaseUrl, supabaseAnonKey);
+
+        document.getElementById("btnGoogle").addEventListener("click", async () => {
+
+            const { data, error } = await supabaseClient.auth.signInWithOAuth({
+                provider: "google",
+                options: {
+                    redirectTo: "http://127.0.0.1:5500/frontEnd/callback.html"
+                }
+            });
+
+            if (error) console.error("Login Error:", error);
+        });
+    </script>
+</body>
+</html>

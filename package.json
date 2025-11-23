@@ -1,0 +1,21 @@
+{
+  "name": "rest-api-supabase",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "API REST: Livros, DVDs, CDs e Autores + Supabase Auth (Google)",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "nodemon index.js"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.84.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.6.1",
+    "express": "^4.21.2",
+    "jsonwebtoken": "^9.0.0"
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.1"
+  }
+}

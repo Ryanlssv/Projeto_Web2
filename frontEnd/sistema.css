@@ -1,0 +1,144 @@
+ body { font-family: Arial, sans-serif; padding: 20px; }
+
+#Btn-nav{
+  text-decoration: none;
+  padding: 10px;
+  background-color: #6c757d;
+  color: white;
+  border-radius: 5px;
+  font-family: Arial, sans-serif;
+  transition: 1s;
+}
+
+#Btn-nav:hover{
+    transition: 1s;
+    transform: scale(1.1);
+    background-color: blue;
+}
+
+
+.container { 
+    max-width: 900px;
+    margin-top: 8%;  
+    margin-left: 20%;
+}
+
+.auth-status { 
+    margin-bottom: 20px; 
+    padding: 10px; 
+    border: 1px solid #ccc; 
+    background: #f0f0f0; 
+}
+h3 { 
+    border-bottom: 1px solid #eee; 
+    padding-bottom: 5px; 
+    margin-top: 30px; 
+}
+form { 
+    margin-bottom: 20px; 
+    padding: 15px; 
+    border: 1px solid #ddd;
+     border-radius: 5px; }
+
+input[type="text"], 
+input[type="date"], 
+textarea { 
+    width: 100%; 
+    padding: 8px; 
+    margin: 5px 0 10px 0; 
+    display: inline-block; 
+    border: 1px solid #ccc; 
+    border-radius: 4px; 
+    box-sizing: border-box; 
+}
+
+button { 
+    padding: 10px 15px; 
+    margin-right: 5px; 
+    cursor: pointer; 
+    border: none; 
+    border-radius: 4px; 
+}
+
+.btn-primary {
+     background-color: #007bff; 
+     color: white; 
+    }
+        
+.btn-danger {
+     background-color: #dc3545; 
+     color: white; 
+    }
+
+.btn-secondary { 
+    background-color: #6c757d; 
+    color: white; 
+}
+
+ul { 
+    list-style: none; 
+    padding: 0; 
+}
+
+li { 
+    background: #fff; 
+    padding: 10px; 
+    margin-bottom: 5px; 
+    border-bottom: 1px dotted #ccc; 
+    display: flex; 
+    justify-content: space-between; 
+    align-items: center; 
+}
+
+.top-header{
+    position: absolute;
+    display: flex;
+    padding: 5px;
+    background-color: #6c757d;
+    text-align: center;
+    justify-content: center;
+    margin: 0;
+    top: 0;
+    width: 100%;
+    left: 0;
+    color: white;
+}
+
+#loading-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(255, 255, 255, 0.95);
+    display: flex; 
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    z-index: 1000; 
+    font-family: Arial, sans-serif;
+    color: #333;
+    transition: opacity 0.5s ease;
+}
+
+
+.spinner {
+    border: 8px solid #f3f3f3; 
+    border-top: 8px solid #6c757d; 
+    border-radius: 50%;
+    width: 60px;
+    height: 60px;
+    animation: spin 1s linear infinite; 
+    margin-bottom: 20px;
+}
+
+
+@keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+.hidden {
+    opacity: 0;
+    pointer-events: none; 
+}

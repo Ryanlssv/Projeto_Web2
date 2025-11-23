@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>Gerenciamento de Mídia - CDs</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+    <link rel="stylesheet" href="sistema.css">
+</head>
+<body>
+      <div class="top-header">
+    <img src="../img/SGM.png" width="15%">
+  </div>
+    <div class="container">
+
+        <div class="auth-status" id="authStatus"></div>
+
+        <div class="nav-btns">
+          <button class="btn-secondary" onclick="loadAuthors()"> Recarregar Autores</button>
+          <a id="Btn-nav" href="./home.html">Pagina de Livros</a>
+          <a id="Btn-nav" href="./dvds.html">Pagina de DVDs</a>
+        </div>
+        <h3>Cadastrar Autores</h3>
+        <form id="authorForm">
+            <input type="hidden" id="authorId" value="">
+            
+            <label for="authorName">Nome:</label>
+            <input type="text" id="authorName" required>
+
+            <label for="authorBio">Biografia:</label>
+            <textarea id="authorBio"></textarea>
+
+            <label for="authorBirthDate">Data de Nascimento:</label>
+            <input type="date" id="authorBirthDate">
+            
+            <button type="submit" class="btn-primary" id="submitButton">Cadastrar Autor</button>
+            <button type="button" class="btn-secondary" onclick="resetForm()">Cancelar</button>
+            <p id="formMessage" style="color: red;"></p>
+        </form>
+
+        <h3>Lista de Autores</h3>
+        <ul id="authorsList">
+            <li>Carregando...</li>
+        </ul>
+
+        <h3>Cadastrar Novo CD</h3>
+            <form id="cdForm">
+            <label for="cdTitle">Título:</label>
+            <input type="text" id="cdTitle" required>
+
+            <label for="cdDesc">Descrição:</label>
+            <input type="text" id="cdDesc">
+
+            <label for="cdYear">Ano:</label>
+            <input type="text" id="cdYear">
+            
+            <label for="cdPrice">Preço:</label>
+            <input type="text" id="cdPrice">
+
+            <label for="cdAuthor">Autor/Banda:</label>
+            <select id="cdAuthor" required>
+                <option value="">Selecione um Autor/Banda</option>
+            </select>
+            
+            <button type="submit" class="btn-primary">Cadastrar CD</button>
+        </form>
+
+          <h3>Lista de CDs Cadastrados</h3>
+        <ul id="cdsList">
+            <li>Carregando CDs...</li>
+        </ul>
+    </div>
+
+<script>
+    // --- 1. CONFIGURAÇÃO DO SUPABASE ---
+    const supabaseUrl = "https://pyphcpnsyxuwzwrkxazy.supabase.co";
+    const supabaseAnonKey = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB5cGhjcG5zeXh1d3p3cmt4YXp5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjI3NjY0MzQsImV4cCI6MjA3ODM0MjQzNH0.vj6bUb_gjWkvOp1SKFn9ZWSEfPebftJepd19cwjgaWk";
+    
+    const supabaseClient = supabase.createClient(supabaseUrl, supabaseAnonKey);
+
+    let currentUser = null; 
+
+    // --- 2. FUNÇÕES DE AUTENTICAÇÃO E INICIALIZAÇÃO ---
+
+    supabaseClient.auth.onAuthStateChange((event, session) => {
+        currentUser = session ? session.user : null;
+        updateUI(); 
+        loadAuthors(); // Necessário para o select de CD
+        loadCDs(); 
+    });
+
+    function updateUI() {
+        const statusDiv = document.getElementById('authStatus');
+        const formMessage = document.getElementById('formMessage');
+
+        if (currentUser) {
+            statusDiv.innerHTML = `
+                Logado como: ${currentUser.email} 
+                (<a href="#" onclick="logout()">Sair</a>)
+            `;
+            formMessage.innerText = "";
+        } else {
+            statusDiv.innerHTML = `
+                ⚠️ **Não Logado.** <a href="index.html">Faça login</a> para criar/editar/excluir.
+            `;
+            formMessage.innerText = "Você deve estar logado para realizar operações de POST, PUT ou DELETE.";
+        }
+    }
+
+    async function logout() {
+        await supabaseClient.auth.signOut();
+        window.location.href = 'index.html'; 
+    }
+
+    // --- 3. FUNÇÕES DE CRUD (AUTORES) ---
+    
+    // CREATE/UPDATE Autor
+    document.getElementById('authorForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+
+        if (!currentUser) {
+            alert("Operação não permitida. Por favor, faça login.");
+            return;
+        }
+
+        const id = document.getElementById('authorId').value;
+        const name = document.getElementById('authorName').value;
+        const bio = document.getElementById('authorBio').value;
+        const birth_date = document.getElementById('authorBirthDate').value || null;
+        
+        let query;
+        let verb;
+
+        if (id) {
+            query = supabaseClient
+                .from('authors')
+                .update({ name, bio, birth_date })
+                .eq('id_authors', id); 
+            verb = "Atualizado";
+        } 
+        else {
+            // 🐞 CORREÇÃO DO BUG: Usando apenas campos de Autor (name, bio, birth_date)
+            query = supabaseClient
+                .from('authors')
+                .insert([{ name, bio, birth_date }]); 
+            verb = "Criado";
+        }
+
+        const { error } = await query;
+
+        if (error) {
+            console.error('Erro ao salvar autor:', error);
+            alert(`Erro ao ${verb.toLowerCase()} autor: ${error.message}`);
+        } else {
+            alert(`Autor ${verb} com sucesso!`);
+            resetForm();
+            loadAuthors(); 
+        }
+    });
+
+    // READ (GET) Autores
+    async function loadAuthors() {
+        const authorsList = document.getElementById('authorsList');
+        const authorSelect = document.getElementById('cdAuthor'); // Usando ID de SELECT de CD
+        
+        if (authorsList.children.length === 0 || authorsList.children[0].textContent === 'Carregando...') {
+            authorsList.innerHTML = '<li>Carregando...</li>';
+        }
+
+        const { data, error } = await supabaseClient
+            .from('authors')
+            .select('*')
+            .order('name', { ascending: true });
+
+        if (error) {
+            authorsList.innerHTML = `<li>Erro ao carregar: ${error.message}</li>`;
+            return;
+        }
+
+        authorsList.innerHTML = '';
+        authorSelect.innerHTML = '<option value="">Selecione um Autor/Banda</option>';
+
+        data.forEach(author => {
+            
+            if (!author.id_authors) {
+                console.error(`🚨 Autor com ID inválido encontrado: ${author.name}. Pulando.`);
+                return; 
+            }
+
+            const listItem = document.createElement('li');
+            
+            listItem.innerHTML = `
+                <span>
+                    <strong><p>Nome do Autor: ${author.name}</p></strong>
+                    <strong><p>Data de Nacimento: ${author.birth_date ||'N/D'}</p></strong>
+                    <p>Bibliografia: ${author.bio}</p>
+                </span>
+                <div>
+                    <button class="btn-secondary" onclick="editAuthor('${author.id_authors}', '${author.name.replace(/'/g, "\\'")}', '${(author.bio || '').replace(/'/g, "\\'")}', '${author.birth_date}')">Editar</button>
+                    <button class="btn-danger" onclick="deleteAuthor('${author.id_authors}')">Excluir</button>
+                </div>
+            `;
+            authorsList.appendChild(listItem);
+
+            const option = document.createElement('option');
+            option.value = author.id_authors;
+            option.textContent = author.name;
+            authorSelect.appendChild(option);
+        });
+    }
+
+    // DELETE Autor
+    async function deleteAuthor(id) {
+        if (!currentUser) {
+            alert("Operação não permitida. Por favor, faça login.");
+            return;
+        }
+
+        if (!confirm("Tem certeza que deseja excluir este autor?")) return;
+
+        const { error } = await supabaseClient
+            .from('authors')
+            .delete()
+            .eq('id_authors', id);
+
+        if (error) {
+            console.error('Erro ao excluir autor:', error);
+            alert(`Erro ao excluir autor: ${error.message}`);
+        } else {
+            alert("Autor excluído com sucesso!");
+            loadAuthors();
+        }
+    }
+
+    // Preenche o formulário para edição
+    function editAuthor(id, name, bio, birth_date) {
+        document.getElementById('authorId').value = id;
+        document.getElementById('authorName').value = name;
+        document.getElementById('authorBio').value = (bio === 'null' ? '' : bio);
+        document.getElementById('authorBirthDate').value = (birth_date === 'null' || birth_date === 'undefined' ? '' : birth_date);
+        document.getElementById('submitButton').textContent = 'Salvar Alterações';
+        window.scrollTo(0, 0); 
+    }
+
+    // Limpa o formulário
+    function resetForm() {
+        document.getElementById('authorId').value = '';
+        document.getElementById('authorName').value = '';
+        document.getElementById('authorBio').value = '';
+        document.getElementById('authorBirthDate').value = '';
+        document.getElementById('submitButton').textContent = 'Cadastrar Autor';
+    }
+
+
+    // --- 4. FUNÇÕES DE CRUD (CDS) ---
+
+    // CREATE CD
+    document.getElementById('cdForm').addEventListener('submit', async (e) => { 
+        e.preventDefault();
+        
+        if (!currentUser) {
+            alert("Operação não permitida. Por favor, faça login para cadastrar CDs.");
+            return;
+        }
+
+        const title = document.getElementById('cdTitle').value;
+        const year = document.getElementById('cdYear').value;
+        const price = document.getElementById('cdPrice').value;
+        const description = document.getElementById('cdDesc').value;
+        let author_id = document.getElementById('cdAuthor').value;
+        
+        if (!author_id || author_id === "undefined") {
+            alert("Erro: Você deve selecionar um Autor/Banda válido para o CD.");
+            return; 
+        }
+
+        const { error } = await supabaseClient
+            .from('cds')
+            .insert([{ title, year, price, description, author_id }]);
+
+        if (error) {
+            console.error('Erro ao cadastrar CD:', error);
+            alert(`Erro ao cadastrar CD: ${error.message}`);
+        } else {
+            alert("CD cadastrado com sucesso!");
+            document.getElementById('cdForm').reset();
+            loadCDs(); 
+        }
+    });
+
+    // READ (GET) CDs
+    async function loadCDs() { 
+        const cdsList = document.getElementById('cdsList'); 
+        cdsList.innerHTML = '<li>Carregando CDs...</li>';
+
+        // 🛑 ATUALIZADO: Adicionando created_at
+        const { data, error } = await supabaseClient
+            .from('cds')
+            .select('id_cds, created_at, price, year, description, title, author_id, authors!inner(name)') 
+            .order('title', { ascending: true });
+
+        if (error) {
+            cdsList.innerHTML = `<li>Erro ao carregar CDs: ${error.message}</li>`;
+            console.error("Erro ao carregar CDs:", error);
+            return;
+        }
+
+        cdsList.innerHTML = '';
+
+        if (data.length === 0) {
+            cdsList.innerHTML = '<li>Nenhum CD cadastrado.</li>';
+            return;
+        }
+
+        data.forEach(cd => { 
+            const listItem = document.createElement('li');
+            const authorName = cd.authors ? cd.authors.name : 'Autor Desconhecido';
+            
+            listItem.innerHTML = `
+                <span style="border:1px solid #ccc; padding:10px; width:100%;">
+                    <div style="margin-left:50px">
+                        <strong>${cd.title}</strong>
+                        <small> - Autor: ${authorName}</small>
+                        <br>
+                        <p>Ano do CD: ${cd.year || 'N/D'}</p>
+                        <p>Descrição: ${cd.description}</p>
+                        <strong style="color:green;">Preço: R$ ${cd.price || 'Gratuito'}</strong>
+                        <strong style="font-size: small; color: #6c757d;">Criado em: ${new Date(cd.created_at).toLocaleDateString()}</strong>
+                    <div>  
+                </span>
+            `;
+            cdsList.appendChild(listItem);
+        });
+    }
+
+</script>
+</body>
+</html>

@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>Gerenciamento de Mídia - Livros</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+    <link rel="stylesheet" href="sistema.css">
+    <link rel="shortcut icon" href="../img/semfundo.png" type="image/x-icon">
+</head>
+<body>
+    <div id="loading-overlay">
+    <div class="spinner"></div>
+    <p>Carregando Mídia...</p>
+</div>
+<script>
+    //animacao de login
+function hideLoadingOverlay() {
+    const loadingOverlay = document.getElementById('loading-overlay');
+    if (loadingOverlay) {
+        loadingOverlay.classList.add('hidden');
+        setTimeout(() => {
+            loadingOverlay.remove();
+        }, 500); 
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    setTimeout(hideLoadingOverlay, 2000); 
+});
+</script>
+  <div class="top-header">
+    <img src="../img/SGM.png" width="15%">
+  </div>
+    <div class="container">
+        <div class="auth-status" id="authStatus"></div>
+        <div class="nav-btns">
+
+          <button id="Btn-nav" onclick="loadAuthors()"> Recarregar Autores</button>
+          <a id="Btn-nav" href="./cds.html">Pagina de CDs</a>
+          <a id="Btn-nav" href="./dvds.html">Pagina de DVDs</a>
+        </div>
+
+        <h3>Cadastrar Autores</h3>
+        <form id="authorForm">
+            <input type="hidden" id="authorId" value="">
+            
+            <label for="authorName">Nome:</label>
+            <input type="text" id="authorName" required>
+
+            <label for="authorBio">Biografia:</label>
+            <textarea id="authorBio"></textarea>
+
+            <label for="authorBirthDate">Data de Nascimento:</label>
+            <input type="date" id="authorBirthDate">
+            
+            <button type="submit" class="btn-primary" id="submitButton">Cadastrar Autor</button>
+            <button type="button" class="btn-secondary" onclick="resetForm()">Cancelar</button>
+            <p id="formMessage" style="color: red;"></p>
+        </form>
+
+        <h3>Lista de Autores</h3>
+        <ul id="authorsList">
+            <li>Carregando...</li>
+        </ul>
+
+        <h3>Cadastrar Novo Livro</h3>
+        <form id="bookForm">
+            <label for="bookTitle">Título:</label>
+            <input type="text" id="bookTitle" required>
+
+            <label for="bookDesc">Descrição:</label>
+            <input type="text" id="bookDesc">
+
+            <label for="bookYear">Ano:</label>
+            <input type="text" id="bookYear">
+            
+            <label for="bookPrice">Preço:</label>
+            <input type="text" id="bookPrice">
+
+            <label for="bookISBN">ISBN:</label>
+            <input type="text" id="bookISBN">
+
+            <label for="bookAuthor">Autor:</label>
+            <select id="bookAuthor" required>
+                <option value="">Selecione um Autor</option>
+            </select>
+            
+            <button type="submit" class="btn-primary">Cadastrar Livro</button>
+        </form>
+
+          <h3>Lista de Livros Cadastrados</h3>
+        <ul id="booksList">
+            <li>Carregando livros...</li>
+        </ul>
+    </div>
+
+<script>
+    // --- 1. CONFIGURAÇÃO DO SUPABASE ---
+    const supabaseUrl = "https://pyphcpnsyxuwzwrkxazy.supabase.co";
+    const supabaseAnonKey = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB5cGhjcG5zeXh1d3p3cmt4YXp5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjI3NjY0MzQsImV4cCI6MjA3ODM0MjQzNH0.vj6bUb_gjWkvOp1SKFn9ZWSEfPebftJepd19cwjgaWk";
+    
+    const supabaseClient = supabase.createClient(supabaseUrl, supabaseAnonKey);
+
+    let currentUser = null; 
+
+    // --- 2. FUNÇÕES DE AUTENTICAÇÃO (USANDO LISTENER) ---
+
+    supabaseClient.auth.onAuthStateChange((event, session) => {
+        currentUser = session ? session.user : null;
+        updateUI(); // Atualiza o status de login
+        loadAuthors(); // Carrega Autores (necessário para o Select de Livros)
+        loadBooks(); // 💡 NOVO: Carrega a lista de livros
+    });
+
+    function updateUI() {
+        const statusDiv = document.getElementById('authStatus');
+        const formMessage = document.getElementById('formMessage');
+
+        if (currentUser) {
+            statusDiv.innerHTML = `
+                 Logado como: ${currentUser.email} 
+                (<a href="#" onclick="logout()">Sair</a>)
+            `;
+            formMessage.innerText = "";
+        } else {
+            statusDiv.innerHTML = `
+                ⚠️ **Não Logado.** <a href="index.html">Faça login</a> para criar/editar/excluir.
+            `;
+            formMessage.innerText = "Você deve estar logado para realizar operações de POST, PUT ou DELETE.";
+        }
+    }
+
+    async function logout() {
+        await supabaseClient.auth.signOut();
+        window.location.href = 'index.html'; 
+    }
+
+    // --- 3. FUNÇÕES DE CRUD (AUTORES) ---
+
+    // CREATE/UPDATE Autor
+    document.getElementById('authorForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+
+        if (!currentUser) {
+            alert("Operação não permitida. Por favor, faça login.");
+            return;
+        }
+
+        const id = document.getElementById('authorId').value;
+        const name = document.getElementById('authorName').value;
+        const bio = document.getElementById('authorBio').value;
+        const birth_date = document.getElementById('authorBirthDate').value || null;
+        
+        let query;
+        let verb;
+
+        if (id) {
+            query = supabaseClient
+                .from('authors')
+                .update({ name, bio, birth_date })
+                // 🛑 CORREÇÃO: Usando a coluna correta para o UPDATE
+                .eq('id_authors', id); 
+            verb = "Atualizado";
+        } 
+        else {
+            query = supabaseClient
+                .from('authors')
+                .insert([{ name, bio, birth_date }]);
+            verb = "Criado";
+        }
+
+        const { error } = await query;
+
+        if (error) {
+            console.error('Erro ao salvar autor:', error);
+            alert(`Erro ao ${verb.toLowerCase()} autor: ${error.message}`);
+        } else {
+            alert(`Autor ${verb} com sucesso!`);
+            resetForm();
+            loadAuthors(); 
+        }
+    });
+
+    // READ (GET) Autores - Função pública
+    async function loadAuthors() {
+        const authorsList = document.getElementById('authorsList');
+        const authorSelect = document.getElementById('bookAuthor');
+        
+        if (authorsList.children.length === 0 || authorsList.children[0].textContent === 'Carregando...') {
+            authorsList.innerHTML = '<li>Carregando...</li>';
+        }
+
+        const { data, error } = await supabaseClient
+            .from('authors')
+            .select('*')
+            .order('name', { ascending: true });
+
+        if (error) {
+            authorsList.innerHTML = `<li>Erro ao carregar: ${error.message}</li>`;
+            return;
+        }
+
+        authorsList.innerHTML = '';
+        authorSelect.innerHTML = '<option value="">Selecione um Autor</option>';
+
+        data.forEach(author => {
+            
+            // 🛑 CORREÇÃO: Usando a coluna correta para a verificação
+            if (!author.id_authors) {
+                console.error(`🚨 Autor com ID inválido encontrado: ${author.name}. Pulando.`);
+                return; 
+            }
+
+            const listItem = document.createElement('li');
+            
+            // 🛑 CORREÇÃO: Passando id_authors para os botões
+            listItem.innerHTML = `
+                <span>
+                    <strong><p>Nome do Autor: ${author.name}</p></strong>
+                    <strong><p>Data de Nacimento: ${author.birth_date ||'N/D'}</p></strong>
+                    <p>Bibliografia: ${author.bio}</p>
+                </span>
+                <div>
+                    <button class="btn-secondary" onclick="editAuthor('${author.id_authors}', '${author.name.replace(/'/g, "\\'")}', '${(author.bio || '').replace(/'/g, "\\'")}', '${author.birth_date}')">Editar</button>
+                    <button class="btn-danger" onclick="deleteAuthor('${author.id_authors}')">Excluir</button>
+                </div>
+            `;
+            authorsList.appendChild(listItem);
+
+            // 🛑 CORREÇÃO: Usando id_authors para o valor do SELECT
+            const option = document.createElement('option');
+            option.value = author.id_authors;
+            option.textContent = author.name;
+            authorSelect.appendChild(option);
+            
+            // console.log(`Opção de Autor criada: ${author.name} (Valor: ${option.value})`); 
+        });
+    }
+
+    // DELETE Autor
+    async function deleteAuthor(id) {
+        if (!currentUser) {
+            alert("Operação não permitida. Por favor, faça login.");
+            return;
+        }
+
+        if (!confirm("Tem certeza que deseja excluir este autor?")) return;
+
+        const { error } = await supabaseClient
+            .from('authors')
+            .delete()
+            // 🛑 CORREÇÃO: Filtrar pela coluna correta
+            .eq('id_authors', id);
+
+        if (error) {
+            console.error('Erro ao excluir autor:', error);
+            alert(`Erro ao excluir autor: ${error.message}`);
+        } else {
+            alert("Autor excluído com sucesso!");
+            loadAuthors();
+        }
+    }
+
+    // Preenche o formulário para edição
+    function editAuthor(id, name, bio, birth_date) {
+        document.getElementById('authorId').value = id;
+        document.getElementById('authorName').value = name;
+        document.getElementById('authorBio').value = (bio === 'null' ? '' : bio);
+        document.getElementById('authorBirthDate').value = (birth_date === 'null' || birth_date === 'undefined' ? '' : birth_date);
+        document.getElementById('submitButton').textContent = 'Salvar Alterações';
+        window.scrollTo(0, 0); 
+    }
+
+    // Limpa o formulário
+    function resetForm() {
+        document.getElementById('authorId').value = '';
+        document.getElementById('authorName').value = '';
+        document.getElementById('authorBio').value = '';
+        document.getElementById('authorBirthDate').value = '';
+        document.getElementById('submitButton').textContent = 'Cadastrar Autor';
+    }
+
+    // --- 4. FUNÇÕES DE CRUD (LIVROS) ---
+
+    // CREATE Livro
+    document.getElementById('bookForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        
+        if (!currentUser) {
+            alert("Operação não permitida. Por favor, faça login para cadastrar Livros.");
+            return;
+        }
+
+        const title = document.getElementById('bookTitle').value;
+        const isbn = document.getElementById('bookISBN').value;
+        const year = document.getElementById('bookYear').value;
+        const price = document.getElementById('bookPrice').value;
+        const description = document.getElementById('bookDesc').value;
+        let author_id = document.getElementById('bookAuthor').value;
+        
+        // Validação de campo vazio/inválido
+        if (!author_id || author_id === "undefined") {
+            alert("Erro: Você deve selecionar um Autor válido para o livro.");
+            return; 
+        }
+
+        const { error } = await supabaseClient
+            .from('books')
+            .insert([{ title, isbn,price, year,description, author_id }]);
+
+        if (error) {
+            console.error('Erro ao cadastrar livro:', error);
+            alert(`Erro ao cadastrar livro: ${error.message}`);
+        } else {
+            alert("Livro cadastrado com sucesso!");
+            document.getElementById('bookForm').reset();
+            loadBooks(); // Recarrega a lista de livros após o cadastro
+        }
+    });
+
+    // READ (GET) Livros - Função pública
+    async function loadBooks() {
+        const booksList = document.getElementById('booksList');
+        booksList.innerHTML = '<li>Carregando livros...</li>';
+
+        // 💡 BUSCA COM JOIN: Seleciona todos os campos de 'books' e o 'name' do autor relacionado
+        const { data, error } = await supabaseClient
+            .from('books')
+            .select('id_books, price, year,description ,title, isbn, author_id, authors!inner(name)') // authors!inner(name) faz o JOIN e traz só o nome
+            .order('title', { ascending: true });
+
+        if (error) {
+            booksList.innerHTML = `<li>Erro ao carregar livros: ${error.message}</li>`;
+            console.error("Erro ao carregar livros:", error);
+            return;
+        }
+
+        booksList.innerHTML = '';
+
+        if (data.length === 0) {
+            booksList.innerHTML = '<li>Nenhum livro cadastrado.</li>';
+            return;
+        }
+
+        data.forEach(book => {
+            const listItem = document.createElement('li');
+            // O nome do autor está aninhado em 'authors'
+            const authorName = book.authors ? book.authors.name : 'Autor Desconhecido';
+            
+            listItem.innerHTML = `
+                <span style="border:1px solid #ccc; padding:10px; width:100%;">
+                  <div style="margin-left:50px">
+                    <strong>${book.title}</strong>
+                    <small> - Autor: ${authorName}</small>
+                    <br>
+                    <p>Ano do Livro: ${book.year || 'N/D'}</p>
+                    <p>Descrição: ${book.description}</p>
+                    <strong style="color:green;">Preço: R$  ${book.price || 'Gratuito'}</strong>
+                    <strong>ISBN: ${book.isbn || 'N/D'}</strong>
+                  <div>  
+                </span>
+                `;
+            booksList.appendChild(listItem);
+        });
+    }
+</script>
+</body>
+</html>
